@@ -45,4 +45,11 @@ TEST_F(VeloxBackendTest, broadcastHashTableBuildExecutorWithZeroTaskSlots) {
   EXPECT_NE(folly::via(executor, [] { return std::this_thread::get_id(); }).get(), callerThread);
 }
 
+TEST(VeloxBackendCacheTest, tearDownWithMemoryOnlyCache) {
+  // ssdCacheSize 0 enables the memory-only AsyncDataCache, which leaves no SSD cache directory to clean up.
+  std::unordered_map<std::string, std::string> conf{
+      {kVeloxCacheEnabled, "true"}, {kVeloxMemCacheSize, std::to_string(64 << 20)}, {kVeloxSsdCacheSize, "0"}};
+  VeloxBackend::create(AllocationListener::noop(), conf);
+  EXPECT_NO_THROW(VeloxBackend::get()->tearDown());
+}
 } // namespace gluten
