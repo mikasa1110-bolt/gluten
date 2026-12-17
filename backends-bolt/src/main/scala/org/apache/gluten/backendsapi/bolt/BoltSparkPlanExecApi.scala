@@ -370,14 +370,16 @@ class BoltSparkPlanExecApi extends SparkPlanExecApi {
       initialInputBufferOffset: Int,
       resultExpressions: Seq[NamedExpression],
       child: SparkPlan): HashAggregateExecBaseTransformer =
-    SortHashAggregateExecTransformer(
+    RegularHashAggregateExecTransformer(
       requiredChildDistributionExpressions,
       groupingExpressions,
       aggregateExpressions,
       aggregateAttributes,
       initialInputBufferOffset,
       resultExpressions,
-      child)
+      child,
+      isFromSortAggregate = true
+    )
 
   /** Generate HashAggregateExecPullOutHelper */
   override def genHashAggregateExecPullOutHelper(
@@ -1039,6 +1041,7 @@ class BoltSparkPlanExecApi extends SparkPlanExecApi {
       Sig[BoltBloomFilterMightContain](ExpressionNames.MIGHT_CONTAIN),
       Sig[BoltBloomFilterAggregate](ExpressionNames.BLOOM_FILTER_AGG),
       Sig[MapFilter](ExpressionNames.MAP_FILTER),
+      Sig[HiveHash]("hive_hash"),
       // For test purpose.
       Sig[BoltDummyExpression](BoltDummyExpression.BOLT_DUMMY_EXPRESSION)
     )
