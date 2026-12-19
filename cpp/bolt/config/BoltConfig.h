@@ -80,6 +80,7 @@ const std::string kBloomFilterExpectedNumItems = "spark.gluten.sql.columnar.back
 const std::string kBloomFilterNumBits = "spark.gluten.sql.columnar.backend.bolt.bloomFilter.numBits";
 const std::string kBloomFilterMaxNumBits = "spark.gluten.sql.columnar.backend.bolt.bloomFilter.maxNumBits";
 const std::string kBoltSplitPreloadPerDriver = "spark.gluten.sql.columnar.backend.bolt.SplitPreloadPerDriver";
+const int32_t kBoltSplitPreloadPerDriverDefault = 2;
 
 const std::string kShowTaskMetricsWhenFinished = "spark.gluten.sql.columnar.backend.bolt.showTaskMetricsWhenFinished";
 const bool kShowTaskMetricsWhenFinishedDefault = false;
@@ -154,6 +155,7 @@ const std::string kDirectorySizeGuess = "spark.gluten.sql.columnar.backend.bolt.
 const std::string kFooterEstimatedSize = "spark.gluten.sql.columnar.backend.bolt.footerEstimatedSize";
 const std::string kFilePreloadThreshold = "spark.gluten.sql.columnar.backend.bolt.filePreloadThreshold";
 const std::string kPrefetchRowGroups = "spark.gluten.sql.columnar.backend.bolt.prefetchRowGroups";
+const int32_t kPrefetchRowGroupsDefault = 6;
 const std::string kLoadQuantum = "spark.gluten.sql.columnar.backend.bolt.loadQuantum";
 const std::string kMaxCoalescedDistance = "spark.gluten.sql.columnar.backend.bolt.maxCoalescedDistance";
 const std::string kMaxCoalescedBytes = "spark.gluten.sql.columnar.backend.bolt.maxCoalescedBytes";
