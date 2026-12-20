@@ -21,7 +21,7 @@ import org.apache.spark.internal.Logging
 import org.apache.spark.memory.GlobalOffHeapMemory
 import org.apache.spark.unsafe.Platform
 import org.apache.spark.unsafe.array.LongArray
-import org.apache.spark.unsafe.memory.MemoryAllocator
+import org.apache.spark.unsafe.memory.{MemoryAllocator, MemoryBlock}
 
 /**
  * Used to store broadcast variable off-heap memory for broadcast variable. The underlying data
@@ -52,6 +52,7 @@ case class UnsafeBytesBufferArray(arraySize: Int, bytesBufferLengths: Array[Int]
    * accessed.
    */
   private var longArray: LongArray = _
+  private var memoryBlock: MemoryBlock = _
 
   /** Index the start of each byteBuffer's offset to underlying LongArray's initial position. */
   private val bytesBufferOffset = if (bytesBufferLengths.isEmpty) {
@@ -74,7 +75,8 @@ case class UnsafeBytesBufferArray(arraySize: Int, bytesBufferLengths: Array[Int]
     // first to allocate underlying long array
     if (null == longArray && index == 0) {
       GlobalOffHeapMemory.acquire(allocatedBytes)
-      longArray = new LongArray(MemoryAllocator.UNSAFE.allocate(allocatedBytes))
+      memoryBlock = MemoryAllocator.UNSAFE.allocate(allocatedBytes)
+      longArray = new LongArray(memoryBlock)
     }
 
     Platform.copyMemory(
@@ -127,6 +129,8 @@ case class UnsafeBytesBufferArray(arraySize: Int, bytesBufferLengths: Array[Int]
   override def finalize(): Unit = {
     try {
       if (longArray != null) {
+        MemoryAllocator.UNSAFE.free(memoryBlock)
+        memoryBlock = null
         longArray = null
         GlobalOffHeapMemory.release(allocatedBytes)
       }

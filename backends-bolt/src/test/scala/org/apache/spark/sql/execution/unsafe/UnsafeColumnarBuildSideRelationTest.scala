@@ -17,12 +17,15 @@
 package org.apache.spark.sql.execution.unsafe
 
 import org.apache.spark.{SparkConf, SparkEnv}
+import org.apache.spark.memory.GlobalOffHeapMemory
 import org.apache.spark.serializer.{JavaSerializer, KryoSerializer}
 import org.apache.spark.sql.catalyst.expressions.AttributeReference
 import org.apache.spark.sql.catalyst.plans.physical.IdentityBroadcastMode
 import org.apache.spark.sql.execution.joins.HashedRelationBroadcastMode
 import org.apache.spark.sql.test.SharedSparkSession
 import org.apache.spark.sql.types.StringType
+import org.apache.spark.unsafe.array.LongArray
+import org.apache.spark.unsafe.memory.MemoryBlock
 
 class UnsafeColumnarBuildSideRelationTest extends SharedSparkSession {
   override protected def sparkConf: SparkConf = {
@@ -34,10 +37,7 @@ class UnsafeColumnarBuildSideRelationTest extends SharedSparkSession {
   var unsafeRelWithIdentityMode: UnsafeColumnarBuildSideRelation = _
   var unsafeRelWithHashMode: UnsafeColumnarBuildSideRelation = _
 
-  override def beforeAll(): Unit = {
-    super.beforeAll()
-    val a = AttributeReference("a", StringType, nullable = false, null)()
-    val output = Seq(a)
+  private def newBytesArray(): UnsafeBytesBufferArray = {
     val totalArraySize = 1
     val perArraySize = new Array[Int](totalArraySize)
     perArraySize(0) = 10
@@ -47,6 +47,14 @@ class UnsafeColumnarBuildSideRelationTest extends SharedSparkSession {
       10
     )
     bytesArray.putBytesBuffer(0, "1234567890".getBytes())
+    bytesArray
+  }
+
+  override def beforeAll(): Unit = {
+    super.beforeAll()
+    val a = AttributeReference("a", StringType, nullable = false, null)()
+    val output = Seq(a)
+    val bytesArray = newBytesArray()
     unsafeRelWithIdentityMode = UnsafeColumnarBuildSideRelation(
       output,
       bytesArray,
@@ -57,6 +65,21 @@ class UnsafeColumnarBuildSideRelationTest extends SharedSparkSession {
       bytesArray,
       HashedRelationBroadcastMode(output, isNullAware = false)
     )
+  }
+
+  test("UnsafeBytesBufferArray frees its physical off-heap allocation") {
+    val initialGlobalBytes = GlobalOffHeapMemory.currentBytes()
+    val bytesArray = newBytesArray()
+    val longArrayField = classOf[UnsafeBytesBufferArray].getDeclaredField("longArray")
+    longArrayField.setAccessible(true)
+    val memoryBlock = longArrayField.get(bytesArray).asInstanceOf[LongArray].memoryBlock()
+
+    bytesArray.finalize()
+
+    assert(
+      memoryBlock.pageNumber == MemoryBlock.FREED_IN_ALLOCATOR_PAGE_NUMBER,
+      "The Spark accounting was released without freeing the physical MemoryBlock")
+    assert(GlobalOffHeapMemory.currentBytes() == initialGlobalBytes)
   }
 
   test("Java default serialization") {
